@@ -1,4 +1,5 @@
 Posted on [March 24, 2016](https://code.flickr.net/2016/03/24/configuration-management-for-distributed-systems-using-github-and-cfg4j/ "4:39 am") by [norbertpotocki](https://code.flickr.net/author/norbertpotocki/ "View all posts by norbertpotocki")
+[Configuration management for distributed systems (using GitHub and cfg4j) | code.flickr.com](https://code.flickr.net/2016/03/24/configuration-management-for-distributed-systems-using-github-and-cfg4j/)
 
 ## **Warm up: *Why configuration management?***
 
