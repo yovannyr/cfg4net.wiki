@@ -106,84 +106,81 @@ The most important piece is business logic. To best make use of a configuration 
 
 *   Use dependency injection for injecting configuration. This is how we do it using Spring Framework (see the bootstrap configuration above for host/port values):
 
-|  | import org.cfg4j.provider.ConfigurationProvider; |
-|  | import org.cfg4j.provider.ConfigurationProviderBuilder; |
-|  | import org.cfg4j.source.ConfigurationSource; |
-|  | import org.cfg4j.source.consul.ConsulConfigurationSourceBuilder; |
-|  | import org.cfg4j.source.context.environment.ImmutableEnvironment; |
-|  | import org.cfg4j.source.reload.strategy.PeriodicalReloadStrategy; |
-|  | import org.springframework.beans.factory.annotation.Value; |
-|  | import org.springframework.context.annotation.Bean; |
-|  | import org.springframework.context.annotation.Configuration; |
+```java
+import org.cfg4j.provider.ConfigurationProvider;
+import org.cfg4j.provider.ConfigurationProviderBuilder;
+import org.cfg4j.source.ConfigurationSource;
+import org.cfg4j.source.consul.ConsulConfigurationSourceBuilder;
+import org.cfg4j.source.context.environment.ImmutableEnvironment;
+import org.cfg4j.source.reload.strategy.PeriodicalReloadStrategy;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.context.annotation.Bean;
+import org.springframework.context.annotation.Configuration;
 
-|  | import java.net.MalformedURLException; |
-|  | import java.util.concurrent.TimeUnit; |
+import java.net.MalformedURLException;
+import java.util.concurrent.TimeUnit;
 
-|  | @Configuration |
-|  | class Cfg4jBeansConfig { |
+@Configuration
+class Cfg4jBeansConfig {
 
-|  | @Value("${configuration.endpoint.protocol:http}") |
-|  | private String configurationEndpointProtocol; |
+  @Value("${configuration.endpoint.protocol:http}")
+  private String configurationEndpointProtocol;
 
-|  | @Value("${configuration.endpoint.hostname:youForgotToSpecifyHost}") |
-|  | private String configurationEndpoint; |
+  @Value("${configuration.endpoint.hostname:youForgotToSpecifyHost}")
+  private String configurationEndpoint;
 
-|  | @Value("${configuration.endpoint.port:8500}") |
-|  | private int configurationEndpointPort; |
+  @Value("${configuration.endpoint.port:8500}")
+  private int configurationEndpointPort;
 
-|  | @Bean |
-|  | ConfigurationSource globalConfigurationSource() throws MalformedURLException { |
-|  | return new ConsulConfigurationSourceBuilder() |
-|  | .withHost(configurationEndpoint) |
-|  | .withPort(configurationEndpointPort) |
-|  | .build(); |
-|  | } |
+  @Bean
+  ConfigurationSource globalConfigurationSource() throws MalformedURLException {
+    return new ConsulConfigurationSourceBuilder()
+        .withHost(configurationEndpoint)
+        .withPort(configurationEndpointPort)
+        .build();
+  }
 
-|  | @Bean |
-|  | ConfigurationProvider configurationProvider(ConfigurationSource configurationSource, |
-|  | @Value("${configuration.environment}") String configurationEnvironment) { |
-|  | return new ConfigurationProviderBuilder() |
-|  | .withConfigurationSource(configurationSource) |
-|  | .withEnvironment(new ImmutableEnvironment("app/" + configurationEnvironment + "/feature")) |
-|  | .withReloadStrategy(new PeriodicalReloadStrategy(30, TimeUnit.SECONDS)) |
-|  | .build(); |
-|  | } |
+  @Bean
+  ConfigurationProvider configurationProvider(ConfigurationSource configurationSource,
+                                              @Value("${configuration.environment}") String configurationEnvironment) {
+    return new ConfigurationProviderBuilder()
+        .withConfigurationSource(configurationSource)
+        .withEnvironment(new ImmutableEnvironment("app/" + configurationEnvironment + "/feature"))
+        .withReloadStrategy(new PeriodicalReloadStrategy(30, TimeUnit.SECONDS))
+        .build();
+  }
 
-|  | public interface SearchConfig { |
-|  | String defaultQuery(); |
-|  | } |
+  public interface SearchConfig {
+    String defaultQuery();
+  }
 
-|  | @Bean |
-|  | SearchConfig searchConfig(ConfigurationProvider configurationProvider) { |
-|  | return configurationProvider.bind("search", SearchConfig .class); |
-|  | } |
-|  | } |
-
-[view raw](https://gist.github.com/norbertpotocki/e91aa64b524592432630/raw/2857380c91a4c1751eb9e162ca6a92d91c62a555/Cfg4jBeansConfig.java) [Cfg4jBeansConfig.java](https://gist.github.com/norbertpotocki/e91aa64b524592432630#file-cfg4jbeansconfig-java) hosted with ![❤](https://s0.wp.com/wp-content/mu-plugins/wpcom-smileys/twemoji/2/svg/2764.svg) by [GitHub](https://github.com)
-
+  @Bean
+  SearchConfig searchConfig(ConfigurationProvider configurationProvider) {
+    return configurationProvider.bind("search", SearchConfig.class);
+  }
+}
+```
 *   Use configuration objects to inject configuration instead of providing configuration directly – here’s where the difference is:
 
 Direct configuration injection (won’t reload as config changes)
+```java
+String defaultQuery = configurationProvider.getProperty("search.defaultQuery", String.class);
 
-|  | String defaultQuery \= configurationProvider.getProperty("search.defaultQuery", String.class); |
-
-|  | if(queryEmpty()) { |
-|  | return defaultQuery; |
-|  | } |
-
-[view raw](https://gist.github.com/norbertpotocki/eac0a927ca2df45c2a0b/raw/a00ddb241616b81bd9e9b7b676cf9d676d63f038/Cfg4jDirectInject.java) [Cfg4jDirectInject.java](https://gist.github.com/norbertpotocki/eac0a927ca2df45c2a0b#file-cfg4jdirectinject-java) hosted with ![❤](https://s0.wp.com/wp-content/mu-plugins/wpcom-smileys/twemoji/2/svg/2764.svg) by [GitHub](https://github.com)
+if(queryEmpty()) {
+ return defaultQuery;
+}
+```
 
 Configuration injection via “interface binding” (will reload as config changes):
 
-|  | SearchConfig config \= configurationProvider.bind("search", SearchConfig.class); |
+```java
+SearchConfig config = configurationProvider.bind("search", SearchConfig.class);
 
-|  | // in search method |
-|  | if(queryEmpty()) { |
-|  | return config.defaultQuery(); |
-|  | } |
-
-[view raw](https://gist.github.com/norbertpotocki/0c0b5b9aa9d11c06c937/raw/ebc3b6daa85f3fc5c45545f9298ad65dad809a52/Cfg4jBindInject.java) [Cfg4jBindInject.java](https://gist.github.com/norbertpotocki/0c0b5b9aa9d11c06c937#file-cfg4jbindinject-java) hosted with ![❤](https://s0.wp.com/wp-content/mu-plugins/wpcom-smileys/twemoji/2/svg/2764.svg) by [GitHub](https://github.com)
-
+// in search method
+if(queryEmpty()) {
+ return config.defaultQuery();
+}
+```
 ## **The exercise: *Common use\-cases (applying our simple solution)***
 
 #### **Configuration during development (local overrides)**
@@ -192,39 +189,40 @@ When you develop a feature, a main concern is the ability to evolve your code qu
 
 *   Add a temporary configuration file to the project and use cfg4j’s *MergeConfigurationSource* for reading config both from the configuration store and your file. By making your local file a primary configuration source, you provide an override mechanism. If the property is found in your file, it will be used. If not, cfg4j will fall back to using values from configuration store. Here’s an example (reference examples above to get a complete code):
 
-|  | @Bean |
-|  | ConfigurationProvider configurationProvider(ConfigurationSource configurationSource, |
-|  | @Value("${configuration.environment}") String configurationEnvironment) { |
+```java
+@Bean
+ConfigurationProvider configurationProvider(ConfigurationSource configurationSource,
+                                           @Value("${configuration.environment}") String configurationEnvironment) {
 
-|  | ConfigurationSource localOverrideSource \= new FilesConfigurationSource(() \- \> Collections.singletonList(Paths.get("application.properties " ))); |
-|  | MergeConfigurationSource mergeConfigurationSource \= new MergeConfigurationSource(localOverrideSource, configurationSource); |
+ ConfigurationSource localOverrideSource = new FilesConfigurationSource(() -> Collections.singletonList(Paths.get("application.properties")));
+ MergeConfigurationSource mergeConfigurationSource = new MergeConfigurationSource(localOverrideSource, configurationSource);
 
-|  | return new ConfigurationProviderBuilder() |
-|  | .withConfigurationSource(mergeConfigurationSource) |
-|  | .withEnvironment(new ImmutableEnvironment("app/" + configurationEnvironment + "/feature")) |
-|  | .withReloadStrategy(new PeriodicalReloadStrategy(30, TimeUnit.SECONDS)) |
-|  | .build(); |
-|  | } |
+ return new ConfigurationProviderBuilder()
+     .withConfigurationSource(mergeConfigurationSource)
+     .withEnvironment(new ImmutableEnvironment("app/" + configurationEnvironment + "/feature"))
+     .withReloadStrategy(new PeriodicalReloadStrategy(30, TimeUnit.SECONDS))
+     .build();
+}
+```
 
-[view raw](https://gist.github.com/norbertpotocki/289f3943249ea2813dcf/raw/314fdff53a218767b80d524ec2badf0d85d5007a/Cfg4jConfigurationMerge.java) [Cfg4jConfigurationMerge.java](https://gist.github.com/norbertpotocki/289f3943249ea2813dcf#file-cfg4jconfigurationmerge-java) hosted with ![❤](https://s0.wp.com/wp-content/mu-plugins/wpcom-smileys/twemoji/2/svg/2764.svg) by [GitHub](https://github.com)
 
 *   Fork the configuration repository, make changes to the fork and use cfg4j’s GitConfigurationSource to access it directly (no push
     cache required):
 
-|  | @Bean |
-|  | ConfigurationProvider configurationProvider(@Value("${configuration.environment}") String configurationEnvironment) { |
-|  | ConfigurationSource GitSource \= new GitConfigurationSourceBuilder() |
-|  | .withRepositoryURI("https://Github.com/myUser/my\-config\-fork.Git") |
-|  | .build(); |
+```java
+@Bean
+ConfigurationProvider configurationProvider(@Value("${configuration.environment}") String configurationEnvironment) {
+ ConfigurationSource GitSource = new GitConfigurationSourceBuilder()
+     .withRepositoryURI("https://Github.com/myUser/my-config-fork.Git")
+     .build();
 
-|  | return new ConfigurationProviderBuilder() |
-|  | .withConfigurationSource(GitSource) |
-|  | .withEnvironment(new ImmutableEnvironment("app/" + configurationEnvironment + "/feature")) |
-|  | .withReloadStrategy(new PeriodicalReloadStrategy(30, TimeUnit.SECONDS)) |
-|  | .build(); |
-|  | } |
-
-[view raw](https://gist.github.com/norbertpotocki/dacdcc6671a2158ded5e/raw/b387c041f40c776d1784d4043c110a5ae80f25c8/Cfg4jGitSource.java) [Cfg4jGitSource.java](https://gist.github.com/norbertpotocki/dacdcc6671a2158ded5e#file-cfg4jgitsource-java) hosted with ![❤](https://s0.wp.com/wp-content/mu-plugins/wpcom-smileys/twemoji/2/svg/2764.svg) by [GitHub](https://github.com)
+ return new ConfigurationProviderBuilder()
+     .withConfigurationSource(GitSource)
+     .withEnvironment(new ImmutableEnvironment("app/" + configurationEnvironment + "/feature"))
+     .withReloadStrategy(new PeriodicalReloadStrategy(30, TimeUnit.SECONDS))
+     .build();
+}
+```
 
 *   Set up your private push cache, point your service to the cache, and edit values in it directly.
 
